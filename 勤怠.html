@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Absensi Karyawan Online</title>
+    <!-- Memuat Firebase Library SDK -->
+    <script src="https://gstatic.com"></script>
+    <script src="https://gstatic.com"></script>
+    <style>
+        body { font-family: 'Segoe UI', Arial, sans-serif; background-color: #f0f2f5; padding: 15px; color: #333; }
+        .wrapper { max-width: 500px; margin: auto; }
+        .card { background: white; padding: 25px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.06); text-align: center; margin-bottom: 20px; }
+        h3 { margin-top: 0; color: #1a73e8; border-bottom: 2px solid #f0f2f5; padding-bottom: 10px; }
+        input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ccc; border-radius: 6px; box-sizing: border-box; font-size: 15px; text-align: center; }
+        .grid-tombol { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+        button { padding: 14px; border: none; border-radius: 6px; color: white; font-weight: bold; font-size: 13px; cursor: pointer; transition: opacity 0.2s; width: 100%; }
+        button:active { opacity: 0.7; }
+        .btn-masuk { background-color: #28a745; }
+        .btn-istirahat { background-color: #ffc107; color: #212529; }
+        .btn-selesai-ist { background-color: #17a2b8; }
+        .btn-pulang { background-color: #dc3545; }
+        .tabel-wadah { background: white; padding: 20px; border-radius: 12px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); }
+        .tabel-scroll { overflow-x: auto; max-height: 250px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; min-width: 400px; }
+        th, td { border: 1px solid #dee2e6; padding: 10px; text-align: left; font-size: 13px; }
+        th { background-color: #f8f9fa; position: sticky; top: 0; }
+        .info-box { background: #e8f0fe; padding: 10px; border-radius: 6px; margin-bottom: 15px; font-weight: bold; color: #1a73e8; display: none; }
+    </style>
+</head>
+<body>
+
+<div class="wrapper">
+    <div class="card">
+        <h3>⏱️ Presensi Online</h3>
+        <input type="text" id="loginId" placeholder="Masukkan ID Karyawan Anda..." oninput="cekIDKaryawan()">
+        <div id="infoNama" class="info-box"></div>
+        
+        <div class="grid-tombol">
+            <button class="btn-masuk" onclick="catatAbsen('Masuk Kerja')">🛫 Masuk</button>
+            <button class="btn-istirahat" onclick="catatAbsen('Mulai Istirahat')">☕ Istirahat</button>
+            <button class="btn-selesai-ist" onclick="catatAbsen('Selesai Istirahat')">💪 Kembali</button>
+            <button class="btn-pulang" onclick="catatAbsen('Selesai Kerja')">🛬 Pulang</button>
+        </div>
+    </div>
+
+    <div class="tabel-wadah">
+        <h3 style="font-size: 16px; margin: 0;">📋 Log Aktivitas Terkini (Semua HP)</h3>
+        <div class="tabel-scroll">
+            <table id="tabelAbsen">
+                <thead>
+                    <tr>
+                        <th>Nama</th>
+                        <th>Waktu</th>
+                        <th>Status</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <!-- Otomatis sinkron dari database internet -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+<script>
+    // ⚠️ GANTI DENGAN KODE KONFIGURASI FIREBASE ANDA SENDIRI
+    const firebaseConfig = {
+  apiKey: "AIzaSyD0APqR6i_iBAQh7-K7qJSW2Exh592x3Hs",
+  authDomain: "harinakano-2c903.firebaseapp.com",
+  projectId: "harinakano-2c903",
+  storageBucket: "harinakano-2c903.firebasestorage.app",
+  messagingSenderId: "1059952874437",
+  appId: "1:1059952874437:web:e28dbe13260ff4a52cb1ac",
+  measurementId: "G-RNLSWGSQDB"
+　　};
+    
+    // Inisialisasi Firebase
+    firebase.initializeApp(firebaseConfig);
+    const database = firebase.database();
+
+    // Mengambil data master karyawan dari cloud (Contoh data lokal jika cloud kosong)
+    let daftarKaryawan = {
+        "K001": "Andi Wijaya",
+        "K002": "Siti Rahma",
+        "K003": "Budi Santoso"
+    };
+
+    function cekIDKaryawan() {
+        const id = document.getElementById('loginId').value.trim().toUpperCase();
+        const infoBox = document.getElementById('infoNama');
+        if (daftarKaryawan[id]) {
+            infoBox.innerText = "Nama: " + daftarKaryawan[id];
+            infoBox.style.display = "block";
+            infoBox.style.background = "#e8f0fe";
+            infoBox.style.color = "#1a73e8";
+        } else if (id.length > 0) {
+            infoBox.innerText = "ID Karyawan Tidak Terdaftar";
+            infoBox.style.display = "block";
+            infoBox.style.background = "#fce8e6";
+            infoBox.style.color = "#d93025";
+        } else {
+            infoBox.style.display = "none";
+        }
+    }
+
+    function catatAbsen(status) {
+        const id = document.getElementById('loginId').value.trim().toUpperCase();
+        if (!daftarKaryawan[id]) {
+            alert("Gagal! Masukkan ID Karyawan yang terdaftar.");
+            return;
+        }
+
+        const nama = daftarKaryawan[id];
+        const waktuTerpilih = new Date().toLocaleString('id-ID', { dateStyle: 'short', timeStyle: 'medium' });
+
+        // MENYIMPAN KE CLOUD DATABASE (Firebase)
+        database.ref('log_absen').push({
+            id: id,
+            nama: nama,
+            waktu: waktuTerpilih,
+            status: status
+        }).then(() => {
+            alert("Absen " + status + " berhasil dicatat secara online!");
+            document.getElementById('loginId').value = "";
+            document.getElementById('infoNama').style.display = "none";
+        }).catch((error) => {
+            alert("Gagal koneksi internet: " + error.message);
+        });
+    }
+
+    // MEMBACA DATA SECARA REAL-TIME DARI SEMUA HP KARYAWAN
+    database.ref('log_absen').limitToLast(50).on('value', (snapshot) => {
+        const tbody = document.getElementById('tabelAbsen').getElementsByTagName('tbody')[0];
+        tbody.innerHTML = "";
+        
+        let data = [];
+        snapshot.forEach((childSnapshot) => {
+            data.push(childSnapshot.val());
+        });
+        
+        // Tampilkan yang terbaru di atas
+        data.reverse().forEach(log => {
+            const row = tbody.insertRow();
+            row.insertCell(0).innerText = log.nama;
+            row.insertCell(1).innerText = log.waktu;
+            const cellStatus = row.insertCell(2);
+            cellStatus.innerText = log.status;
+            cellStatus.style.fontWeight = 'bold';
+            if(log.status === 'Masuk Kerja') cellStatus.style.color = '#28a745';
+            if(log.status === 'Mulai Istirahat') cellStatus.style.color = '#b58900';
+            if(log.status === 'Selesai Istirahat') cellStatus.style.color = '#17a2b8';
+            if(log.status === 'Selesai Kerja') cellStatus.style.color = '#dc3545';
+        });
+    });
+</script>
+
+</body>
+</html>
